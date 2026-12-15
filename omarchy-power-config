@@ -458,9 +458,8 @@ class App:
             self.saved = snapshot(self.lid, self.data)
             self.saved_lid = dict(self.lid)
             self.show_status("Applied. Settings are active now.", C_OK)
-        except SystemExit as exc:
-            self.show_status(f"Apply failed: {exc}\nPress any key to continue", C_ERR)
-            self.stdscr.getch()
+        except (SystemExit, OSError) as exc:
+            self.show_status(f"Apply failed: {exc}", C_ERR)
         finally:
             resume_tui(self.stdscr)
 

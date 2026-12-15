@@ -48,14 +48,20 @@ if ! sudo -v; then
   exit 1
 fi
 
-# Rewrites shell.json through a jq filter, keeping the file in place so the
-# shell's watcher sees an ordinary change.
-edit_shell_json() {
-  local tmp
-  tmp="$(mktemp)"
-  jq "$@" "$SHELL_JSON" > "$tmp"
-  cat "$tmp" > "$SHELL_JSON"
-  rm -f "$tmp"
+# Stage beside the real file, including for symlinked dotfiles.
+edit_shell_json() (
+  local target tmp
+  target="$(readlink -f -- "$SHELL_JSON")" || return 1
+  tmp="$(mktemp -- "$target.XXXXXX")" || return 1
+  trap 'rm -f -- "$tmp"' EXIT
+  trap 'exit 1' HUP INT TERM
+  jq "$@" "$target" > "$tmp" || return 1
+  chmod --reference="$target" -- "$tmp" || return 1
+  mv -fT -- "$tmp" "$target"
+)
+
+restart_shell() {
+  omarchy restart shell >/dev/null 2>&1 || echo "Run 'omarchy restart shell' to reload your configuration."
 }
 
 remove_legacy() {
@@ -74,16 +80,10 @@ remove_legacy() {
 }
 
 install_all() {
-  local plugin_upgraded=0 f
   if plugin_is_git_managed; then
     step "Idle-sleep plugin is managed by 'omarchy plugin' in $PLUGIN_DIR; leaving it as is"
   else
     step "Installing the idle-sleep shell plugin to $PLUGIN_DIR"
-    for f in manifest.json Service.qml; do
-      if [[ -f $PLUGIN_DIR/$f ]] && ! cmp -s "$REPO_DIR/$f" "$PLUGIN_DIR/$f"; then
-        plugin_upgraded=1
-      fi
-    done
     mkdir -p "$PLUGIN_DIR"
     install -m 0644 "$REPO_DIR/manifest.json" "$REPO_DIR/Service.qml" "$PLUGIN_DIR/"
   fi
@@ -113,14 +113,8 @@ install_all() {
   sudo install -m 0755 "$REPO_DIR/omarchy-power-config" "$TUI_BIN"
   sudo systemctl reload systemd-logind
 
-  # The shell's plugin hot-reload keeps serving cached QML for a changed
-  # file, so an upgraded plugin only takes effect after a shell restart.
-  if [[ $plugin_upgraded == 1 ]]; then
-    step "Restarting the Omarchy shell to load the updated plugin"
-    omarchy restart shell >/dev/null 2>&1 || echo "Run 'omarchy restart shell' to load the new plugin code."
-  else
-    omarchy-shell shell rescanPlugins >/dev/null 2>&1 || true
-  fi
+  # Replacement may invalidate a watch on the old inode.
+  restart_shell
 
   step "Done"
   echo "Configure with: omarchy-power-config"
@@ -145,7 +139,7 @@ uninstall_all() {
   sudo rm -f "$LOGIND_DROPIN" "$TUI_BIN"
   sudo systemctl reload systemd-logind
 
-  omarchy-shell shell rescanPlugins >/dev/null 2>&1 || true
+  restart_shell
   step "Done"
 }
 

@@ -3,6 +3,13 @@
 All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [2.1.1] - 2026-12-15
+
+### Fixed
+
+- Save shell power settings atomically and restart the shell after applying
+  changes so it reloads the updated settings.
+
 ## [2.1.0] - 2026-10-26
 
 ### Added

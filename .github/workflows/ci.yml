@@ -59,3 +59,6 @@ jobs:
             fi
             echo "OK"
           done
+
+      - name: Test atomic configuration update
+        run: python3 -m unittest discover -s tests -v

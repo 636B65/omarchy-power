@@ -128,12 +128,10 @@ For **AC** and **battery** separately, it edits the action after idle
 `poweroff`), the idle timeout, and the lid-close action; plus lid close when
 docked and the shell screensaver / lock delays.
 
-Press `a` to apply. Idle settings go to `~/.config/omarchy/shell.json`; the
-idle-sleep plugin picks them up live, and when the screensaver / lock delays
-changed the TUI runs `omarchy restart shell`, because the built-in idle
-service only reads new delays at startup. Lid settings rewrite the logind
-drop-in via sudo and reload logind; sudo is only asked for when a lid
-setting changed.
+Press `a` to apply. The TUI saves `~/.config/omarchy/shell.json` atomically
+and runs `omarchy restart shell` to reload it. Changed lid settings also
+rewrite the logind drop-in via sudo and reload logind. Sudo is only required
+when a lid setting changed.
 
 ## Manual configuration
 
@@ -173,5 +171,5 @@ Lid behavior: edit `/etc/systemd/logind.conf.d/20-omarchy-power.conf`, then
   `idle.screensaver` / `idle.lock` values need `omarchy restart shell`. Changes to the plugin
   code need `omarchy restart shell`: the shell's plugin hot-reload keeps
   serving the cached QML for an edited file. `install.sh` restarts the shell
-  for you when it upgrades the plugin.
+  for you after it updates the configuration.
 - Never commit secrets: the `.gitignore` blocks keys, certs, and `.env` files.

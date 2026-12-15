@@ -234,16 +234,31 @@ def run_step(cmd):
         raise SystemExit(f"command failed with exit code {result}: {' '.join(cmd)}")
 
 
-def apply_changes(lid, data, lid_changed, shell_idle_changed):
+def apply_changes(lid, data, lid_changed):
     """Write user shell.json, and the logind drop-in (root) if lid changed."""
-    sjson = shell_json_path()
-    os.makedirs(os.path.dirname(sjson), exist_ok=True)
-    with open(sjson, "w") as fh:
-        json.dump(data, fh, indent=2)
-        fh.write("\n")
-    if os.geteuid() == 0 and os.getenv("SUDO_USER"):
-        shutil.chown(sjson, os.getenv("SUDO_USER"), os.getenv("SUDO_USER"))
-    print(f"\n> wrote {sjson} (the shell reloads it automatically)")
+    sjson = os.path.realpath(shell_json_path())
+    directory = os.path.dirname(sjson)
+    os.makedirs(directory, exist_ok=True)
+    metadata = os.stat(sjson) if os.path.exists(sjson) else None
+    with tempfile.NamedTemporaryFile(mode="w", dir=directory, delete=False) as fh:
+        staging = fh.name
+        try:
+            json.dump(data, fh, indent=2)
+            fh.write("\n")
+            fh.flush()
+            if metadata is not None:
+                if os.geteuid() == 0:
+                    os.fchown(fh.fileno(), metadata.st_uid, metadata.st_gid)
+                os.fchmod(fh.fileno(), metadata.st_mode & 0o777)
+            elif os.geteuid() == 0 and os.getenv("SUDO_USER"):
+                owner = pwd.getpwnam(os.environ["SUDO_USER"])
+                os.fchown(fh.fileno(), owner.pw_uid, owner.pw_gid)
+            os.fsync(fh.fileno())
+            os.replace(staging, sjson)
+        finally:
+            if os.path.exists(staging):
+                os.unlink(staging)
+    print(f"\n> wrote {sjson}")
 
     if lid_changed:
         prefix = sudo_prefix()
@@ -257,10 +272,12 @@ def apply_changes(lid, data, lid_changed, shell_idle_changed):
         # Reload, not restart: restarting logind tears down the session.
         run_step(prefix + ["systemctl", "reload", "systemd-logind"])
 
-    # The built-in idle service keeps the screensaver / lock timeouts it
-    # started with; a changed value only applies after a shell restart.
-    if shell_idle_changed and shutil.which("omarchy"):
+    # Replacement may invalidate a watch on the old inode.
+    if shutil.which("omarchy"):
         run_step(["omarchy", "restart", "shell"])
+    else:
+        print("Restart the Omarchy shell to load the new settings.")
+        return
 
     print("\nDone. The new settings are active.")
 
@@ -437,11 +454,9 @@ class App:
         self.draw()
         suspend_tui(self.stdscr)
         try:
-            apply_changes(self.lid, self.data, self.lid != self.saved_lid,
-                          read_shell_idle(self.data) != self.saved_shell_idle)
+            apply_changes(self.lid, self.data, self.lid != self.saved_lid)
             self.saved = snapshot(self.lid, self.data)
             self.saved_lid = dict(self.lid)
-            self.saved_shell_idle = read_shell_idle(self.data)
             self.show_status("Applied. Settings are active now.", C_OK)
         except SystemExit as exc:
             self.show_status(f"Apply failed: {exc}\nPress any key to continue", C_ERR)

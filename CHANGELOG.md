@@ -3,6 +3,13 @@
 All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [2.1.2] - 2026-12-15
+
+### Fixed
+
+- Keep pending settings available for retry after a file write error.
+  Show the failure in the editor without waiting for an invisible key prompt.
+
 ## [2.1.1] - 2026-12-15
 
 ### Fixed

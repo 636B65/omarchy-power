@@ -307,7 +307,8 @@ def setup_colors(stdscr):
     curses.init_pair(C_OK, curses.COLOR_GREEN, -1)
     curses.init_pair(C_WARN, curses.COLOR_YELLOW, -1)
     curses.init_pair(C_ERR, curses.COLOR_RED, -1)
-    curses.init_pair(C_DIM, 8, -1)
+    # The Linux console has 8 colors: no bright black there.
+    curses.init_pair(C_DIM, 8 if curses.COLORS > 8 else -1, -1)
 
 
 class App:
@@ -609,7 +610,10 @@ def pick_option(stdscr, title, options, current):
 def number_input(stdscr, title, current):
     win, height, width = popup(stdscr, title, 4)
     buf = list(current) if current.isdigit() else []
-    old_cursor = curses.curs_set(1)
+    try:
+        old_cursor = curses.curs_set(1)
+    except curses.error:
+        old_cursor = 0
     try:
         while True:
             win.erase()

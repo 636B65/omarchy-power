@@ -109,7 +109,12 @@ install_all() {
   remove_legacy
 
   step "Installing the logind lid drop-in and the TUI (sudo)"
-  sudo install -m 0644 -D "$REPO_DIR/logind/20-omarchy-power.conf" "$LOGIND_DROPIN"
+  # The TUI and the user edit this file, so an upgrade keeps it.
+  if [[ -e $LOGIND_DROPIN ]]; then
+    echo "Keeping your lid settings in $LOGIND_DROPIN"
+  else
+    sudo install -m 0644 -D "$REPO_DIR/logind/20-omarchy-power.conf" "$LOGIND_DROPIN"
+  fi
   sudo install -m 0755 "$REPO_DIR/omarchy-power-config" "$TUI_BIN"
   sudo systemctl reload systemd-logind
 

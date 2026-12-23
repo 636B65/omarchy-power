@@ -3,6 +3,15 @@
 All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [2.1.3] - 2026-12-23
+
+### Fixed
+
+- Upgrading with `install.sh` keeps your lid settings. It reset
+  `/etc/systemd/logind.conf.d/20-omarchy-power.conf` to the defaults every time.
+- `omarchy-power-config` starts on terminals with 8 colors, such as the Linux
+  console, and on terminals that cannot show or hide the cursor.
+
 ## [2.1.2] - 2026-12-15
 
 ### Fixed
